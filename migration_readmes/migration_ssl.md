@@ -154,3 +154,8 @@ new SslMonitor("ssl-payments-example-com-cert-syn-ssl-abc", {
 - [Checkly SSL Monitor overview](https://www.checklyhq.com/docs/detect/uptime-monitoring/ssl-monitors/overview/)
 - [SslMonitor construct reference](https://www.checklyhq.com/docs/constructs/ssl-monitor/)
 - [Datadog SSL test docs](https://docs.datadoghq.com/synthetics/api_tests/ssl_tests/)
+
+
+## See also
+
+For the authoritative list of Datadog source types this migrator does not handle (WebSocket, UDP, ICMP, gRPC) and Checkly constructs with no Datadog source counterpart (UrlMonitor, TracerouteMonitor, HeartbeatMonitor, PlaywrightCheck, AgenticCheck), see [migration_unsupported.md](migration_unsupported.md).

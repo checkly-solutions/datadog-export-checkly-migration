@@ -73,6 +73,7 @@ The generated `package.json` (written by step 10) exposes its own scripts, run *
 - `types.ts` — Datadog API shapes (`DatadogTest`, `MultiStepTest`, `BrowserTest`, assertions, steps, config variables) and the `TransformedTest` shape that step 01 produces (locations pre-split into public `locations` + `privateLocations`).
 - `utils.ts` — conversion primitives shared across generators: `convertFrequency` (`tick_every` seconds → `EVERY_*`), `filterAndRemapTags` (implements `DD_TAGS_EXCLUDE` / `DD_TAGS_EXCLUDE_ALL` / `DD_TAGS_REMAP`), `convertConfigVariables`, `detectBodyType`, `priorityTag`, private-location slug derivation, filename/identifier sanitizers.
 - `variable-tracker.ts` — accumulates which env/secret variables each check references (scans `{{ VAR }}` and `${process.env.VAR}`); feeds the variable-usage section of the report.
+- `checkly-types-check.ts` — runtime audit called from step 01. Fetches Checkly's `docs/llms.txt`, parses the live construct list, and warns when Checkly ships a type this migrator does not know about. Keep `KNOWN_CHECKLY_TYPES` and `DATADOG_MIGRATOR_PRODUCES` in sync with the README's mapping table whenever you teach a new mapping.
 
 ## Conventions that bite if missed
 
