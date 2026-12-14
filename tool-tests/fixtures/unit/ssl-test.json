@@ -1,0 +1,29 @@
+{
+  "public_id": "syn-105-mno",
+  "name": "Unit SSL Monitor",
+  "type": "api",
+  "subtype": "ssl",
+  "status": "live",
+  "tags": ["env:synthetic"],
+  "locations": ["us-east-1"],
+  "privateLocations": [],
+  "originalLocations": ["aws:us-east-1"],
+  "config": {
+    "request": {
+      "host": "www.example.com",
+      "port": 443,
+      "servername": "www.example.com"
+    },
+    "assertions": [
+      { "type": "certificate", "operator": "isInMoreThan", "target": 30 },
+      { "type": "responseTime", "operator": "lessThan", "target": 5000 }
+    ]
+  },
+  "options": {
+    "tick_every": 300,
+    "retry": { "count": 1, "interval": 300 },
+    "accept_self_signed": false
+  },
+  "message": "Unit ssl alert",
+  "monitor_id": 2105
+}

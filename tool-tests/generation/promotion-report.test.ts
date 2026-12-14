@@ -110,6 +110,7 @@ function makeReport(promotions: Array<{ publicId: string; name: string; reason: 
       multiStepChecks: { public: 2, private: 0, total: 2 },
       tcpMonitors: { public: 0, private: 0, total: 0 },
       dnsMonitors: { public: 0, private: 0, total: 0 },
+      sslMonitors: { public: 0, private: 0, total: 0 },
     },
     notConverted: {
       nonHttpTests: { count: 0, byType: {} },
