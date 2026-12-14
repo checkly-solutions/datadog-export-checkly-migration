@@ -111,6 +111,7 @@ function makeReport(promotions: Array<{ publicId: string; name: string; reason: 
       tcpMonitors: { public: 0, private: 0, total: 0 },
       dnsMonitors: { public: 0, private: 0, total: 0 },
       sslMonitors: { public: 0, private: 0, total: 0 },
+      icmpMonitors: { public: 0, private: 0, total: 0 },
     },
     notConverted: {
       nonHttpTests: { count: 0, byType: {} },

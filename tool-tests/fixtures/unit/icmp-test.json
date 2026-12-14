@@ -1,0 +1,28 @@
+{
+  "public_id": "syn-106-pqr",
+  "name": "Unit ICMP Monitor",
+  "type": "api",
+  "subtype": "icmp",
+  "status": "live",
+  "tags": ["env:synthetic"],
+  "locations": ["us-east-1"],
+  "privateLocations": [],
+  "originalLocations": ["aws:us-east-1"],
+  "config": {
+    "request": {
+      "host": "198.51.100.42"
+    },
+    "assertions": [
+      { "type": "packetLossPercentage", "operator": "lessThan", "target": 20 },
+      { "type": "latency", "operator": "lessThan", "property": "avg", "target": 100 },
+      { "type": "latency", "operator": "lessThan", "property": "max", "target": 300 }
+    ]
+  },
+  "options": {
+    "tick_every": 300,
+    "number_of_packets": 4,
+    "retry": { "count": 1, "interval": 300 }
+  },
+  "message": "Unit icmp alert",
+  "monitor_id": 2106
+}

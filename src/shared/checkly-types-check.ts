@@ -50,6 +50,7 @@ const DATADOG_MIGRATOR_PRODUCES: ReadonlySet<string> = new Set([
   'TcpMonitor',     // subtype: tcp
   'DnsMonitor',     // subtype: dns
   'SslMonitor',     // subtype: ssl
+  'IcmpMonitor',    // subtype: icmp
 ]);
 
 export interface CheckTypeAuditResult {

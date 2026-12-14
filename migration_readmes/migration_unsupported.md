@@ -16,17 +16,6 @@ Datadog's UDP API test sends a UDP packet and waits for a response. Checkly's TC
 
 **If you need this:** no roadmap item today.
 
-### `subtype: icmp` — planned, not yet implemented
-
-Checkly has `IcmpMonitor`. The Datadog → IcmpMonitor generator is planned but not yet shipped. ICMP tests currently land in the skipped bucket of the migration report. The mapping when the generator lands:
-
-| Datadog | Checkly |
-|---|---|
-| `config.request.host` | `request.hostname` |
-| `options.number_of_packets` | `request.numberOfPackets` |
-| `responseTime lessThan T` | `maxResponseTime: T` |
-| `packetLossPercentage lessThan P` | `maxPacketLossPercentage: P` |
-
 ### `subtype: grpc` — planned, not yet implemented
 
 Checkly has `GrpcMonitor`. Same deal as ICMP: generator is on the roadmap, not shipped. The service / method / metadata / request body fields all map 1:1.
