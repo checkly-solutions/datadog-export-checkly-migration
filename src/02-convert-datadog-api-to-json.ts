@@ -422,10 +422,12 @@ async function main(): Promise<void> {
   //   - 'multi' → step 05/06 (multi-step constructs)
   //   - 'tcp'   → step 04b (TcpMonitor constructs)
   //   - 'dns'   → step 04c (DnsMonitor constructs)
-  const HANDLED_ELSEWHERE = new Set(['multi', 'tcp', 'dns']);
+  //   - 'ssl'   → step 04d (SslMonitor constructs)
+  const HANDLED_ELSEWHERE = new Set(['multi', 'tcp', 'dns', 'ssl']);
   const multiStepTests = data.tests.filter(test => test.subtype === 'multi');
   const tcpTests = data.tests.filter(test => test.subtype === 'tcp');
   const dnsTests = data.tests.filter(test => test.subtype === 'dns');
+  const sslTests = data.tests.filter(test => test.subtype === 'ssl');
   const httpTests = data.tests.filter(test =>
     !HANDLED_ELSEWHERE.has(test.subtype || '') && (test.subtype === 'http' || !test.subtype)
   );
@@ -452,8 +454,11 @@ async function main(): Promise<void> {
   if (dnsTests.length > 0) {
     console.log(`  - Routing ${dnsTests.length} DNS tests to step 04c (DnsMonitor constructs)`);
   }
+  if (sslTests.length > 0) {
+    console.log(`  - Routing ${sslTests.length} SSL tests to step 04d (SslMonitor constructs)`);
+  }
   if (skippedTests.length > 0) {
-    console.log(`  - Skipping ${skippedTests.length} non-HTTP tests (ssl/icmp/etc - not yet supported)`);
+    console.log(`  - Skipping ${skippedTests.length} non-HTTP tests (icmp/etc - not yet supported)`);
     for (const [subtype, tests] of Object.entries(skippedBySubtype)) {
       console.log(`    - ${subtype}: ${tests.length} tests`);
     }

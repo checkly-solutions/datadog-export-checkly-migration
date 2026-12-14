@@ -655,13 +655,14 @@ export default config;
 
   // package.json
   //
-  // checkly is pinned to ^8.13.0 UNCONDITIONALLY (every generated project, whether or
+  // checkly is pinned to ^8.15.0 UNCONDITIONALLY (every generated project, whether or
   // not it emits a PlaywrightCheck), matching the version this tool develops against
   // (node_modules/checkly/package.json). The tool emits PlaywrightCheck, a Checkly CLI
   // v8+ construct: a project resolving a 7.x checkly may not export PlaywrightCheck
   // from checkly/constructs at all, so an older ^7.11.0 pin is incompatible with
-  // multi-browser output. Bumping all projects to ^8.13.0 keeps a single
-  // generated-project baseline rather than two divergent ones.
+  // multi-browser output. 8.15.0 is also the minimum version that ships the
+  // SslMonitor construct emitted by step 04d. Bumping all projects to ^8.15.0 keeps
+  // a single generated-project baseline rather than two divergent ones.
   //
   // @playwright/test is added ONLY when the migration emitted a Playwright Check
   // Suite (needsPlaywright). Checkly's bundler require.resolve()s
@@ -672,7 +673,7 @@ export default config;
   // develops against. Built as a plain conditional property (not string
   // concatenation) so there is no trailing-comma artifact when absent.
   const devDependencies: Record<string, string> = {
-    "checkly": "^8.13.0",
+    "checkly": "^8.15.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3",
     ...(needsPlaywright ? { "@playwright/test": "^1.61.1" } : {}),

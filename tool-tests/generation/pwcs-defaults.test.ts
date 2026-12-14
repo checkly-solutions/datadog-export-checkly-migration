@@ -196,12 +196,12 @@ describe('step 10 detectPlaywrightCheckSuites', () => {
 /**
  * Generated-project devDependency pins.
  *
- * checkly is pinned ^8.13.0 UNCONDITIONALLY: the tool emits PlaywrightCheck (a
- * Checkly CLI v8+ construct), so an older ^7.11.0 pin could resolve a checkly
- * that never exports PlaywrightCheck. Every generated project (PWCS or not) now
- * gets the same v8 baseline. @playwright/test stays gated on needsPlaywright (its
- * bundler require.resolve()s the package and throws hard when absent, but a
- * non-PWCS project has no need of it).
+ * checkly is pinned ^8.15.0 UNCONDITIONALLY: the tool emits PlaywrightCheck (a
+ * Checkly CLI v8+ construct) and SslMonitor (introduced in 8.15.0 by step 04d),
+ * so every generated project needs at least the SslMonitor baseline. Every
+ * generated project (PWCS or not) gets the same v8.15 baseline. @playwright/test
+ * stays gated on needsPlaywright (its bundler require.resolve()s the package
+ * and throws hard when absent, but a non-PWCS project has no need of it).
  *
  * generateProjectFiles writes into a mkdtemp scratch dir (sanctioned scratch IO,
  * like the updateCheckFile block above); read the emitted package.json back and
@@ -225,22 +225,23 @@ describe('step 10 generated package.json devDependency pins', () => {
     return pkg.devDependencies as Record<string, string>;
   }
 
-  it('pins checkly ^8.13.0 unconditionally when needsPlaywright is true', async () => {
+  it('pins checkly ^8.15.0 unconditionally when needsPlaywright is true', async () => {
     const dev = await readDevDeps(true);
-    assert.equal(dev.checkly, '^8.13.0', 'PWCS project must pin checkly ^8.13.0');
+    assert.equal(dev.checkly, '^8.15.0', 'PWCS project must pin checkly ^8.15.0 (SslMonitor baseline)');
     assert.equal(dev['@playwright/test'], '^1.61.1', 'PWCS project must declare @playwright/test');
   });
 
-  it('pins checkly ^8.13.0 unconditionally when needsPlaywright is false', async () => {
+  it('pins checkly ^8.15.0 unconditionally when needsPlaywright is false', async () => {
     const dev = await readDevDeps(false);
-    assert.equal(dev.checkly, '^8.13.0', 'non-PWCS project must ALSO pin checkly ^8.13.0 (unconditional bump)');
+    assert.equal(dev.checkly, '^8.15.0', 'non-PWCS project must ALSO pin checkly ^8.15.0 (SslMonitor baseline)');
     assert.ok(!('@playwright/test' in dev), 'non-PWCS project must NOT declare @playwright/test');
   });
 
-  it('never pins a checkly version below 8 (no residual ^7 baseline)', async () => {
+  it('never pins a checkly version below 8.15 (no residual ^7 or ^8.<15 baseline)', async () => {
     for (const needsPlaywright of [true, false]) {
       const dev = await readDevDeps(needsPlaywright);
       assert.ok(!/\^7\./.test(dev.checkly), `checkly pin must not be a v7 range (needsPlaywright=${needsPlaywright})`);
+      assert.ok(!/\^8\.(1[0-4]|[0-9])\./.test(dev.checkly), `checkly pin must be at least 8.15 for SslMonitor (needsPlaywright=${needsPlaywright})`);
     }
   });
 });

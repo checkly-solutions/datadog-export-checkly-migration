@@ -11,7 +11,8 @@
     "generate:checkly": "node --import jiti/register src/04-generate-api-check-constructs-from-json.ts",
     "generate:tcp": "node --import jiti/register src/04b-generate-tcp-monitor-constructs.ts",
     "generate:dns": "node --import jiti/register src/04c-generate-dns-monitor-constructs.ts",
-    "migrate:api": "npm run convert:api && npm run generate:checkly && npm run generate:tcp && npm run generate:dns",
+    "generate:ssl": "node --import jiti/register src/04d-generate-ssl-monitor-constructs.ts",
+    "migrate:api": "npm run convert:api && npm run generate:checkly && npm run generate:tcp && npm run generate:dns && npm run generate:ssl",
     "generate:multi-specs": "node --import jiti/register src/05-generate-multi-step-specs.ts",
     "generate:multi-checks": "node --import jiti/register src/06-generate-multi-step-constructs.ts",
     "migrate:multi": "npm run generate:multi-specs && npm run generate:multi-checks",
@@ -46,7 +47,7 @@
   },
   "devDependencies": {
     "@types/node": "^25.0.9",
-    "checkly": "^8.13.0",
+    "checkly": "^8.15.0",
     "jiti": "^2.6.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"

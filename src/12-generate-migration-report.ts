@@ -261,6 +261,7 @@ interface MigrationReport {
     multiStepChecks: { public: number; private: number; total: number };
     tcpMonitors: { public: number; private: number; total: number };
     dnsMonitors: { public: number; private: number; total: number };
+    sslMonitors: { public: number; private: number; total: number };
   };
   notConverted: {
     nonHttpTests: {
@@ -476,6 +477,7 @@ export function generateMarkdownReport(report: MigrationReport): string {
   lines.push(`| Multi-Step Checks | ${report.converted.multiStepChecks.public} | ${report.converted.multiStepChecks.private} | ${report.converted.multiStepChecks.total} |`);
   lines.push(`| TCP Monitors | ${report.converted.tcpMonitors.public} | ${report.converted.tcpMonitors.private} | ${report.converted.tcpMonitors.total} |`);
   lines.push(`| DNS Monitors | ${report.converted.dnsMonitors.public} | ${report.converted.dnsMonitors.private} | ${report.converted.dnsMonitors.total} |`);
+  lines.push(`| SSL Monitors | ${report.converted.sslMonitors.public} | ${report.converted.sslMonitors.private} | ${report.converted.sslMonitors.total} |`);
   lines.push('');
 
   // What was NOT migrated
@@ -486,8 +488,8 @@ export function generateMarkdownReport(report: MigrationReport): string {
     if (report.notConverted.nonHttpTests.count > 0) {
       lines.push(`### Non-HTTP Tests (${report.notConverted.nonHttpTests.count} tests)`);
       lines.push('');
-      lines.push('Checkly does not yet support SSL/ICMP synthetics. These were skipped:');
-      lines.push('(TCP and DNS tests are now migrated as TcpMonitor / DnsMonitor constructs — see "What Was Migrated".)');
+      lines.push('Checkly does not yet support ICMP synthetics. These were skipped:');
+      lines.push('(TCP, DNS, and SSL tests are now migrated as TcpMonitor / DnsMonitor / SslMonitor constructs — see "What Was Migrated".)');
       lines.push('');
       for (const [type, tests] of Object.entries(report.notConverted.nonHttpTests.byType)) {
         lines.push(`#### ${type.toUpperCase()} (${tests.length})`);
@@ -1000,7 +1002,7 @@ export function generateMarkdownReport(report: MigrationReport): string {
   lines.push('');
   lines.push('| Feature | Reason |');
   lines.push('|---------|--------|');
-  lines.push('| SSL/ICMP tests | Checkly does not yet have direct equivalents (TCP and DNS are supported as of 2026 via TcpMonitor / DnsMonitor) |');
+  lines.push('| ICMP tests | Checkly does not yet have a direct equivalent (TCP, DNS, and SSL are supported as of 2026 via TcpMonitor / DnsMonitor / SslMonitor) |');
   lines.push('| OPTIONS HTTP method | Checkly supports: GET, POST, PUT, HEAD, DELETE, PATCH |');
   lines.push('| JavaScript assertions | Custom JS assertions must be manually converted to Playwright |');
   lines.push('| Multi-step wait steps | Steps with `subtype: wait` are not supported |');
@@ -1037,6 +1039,7 @@ export function generateMappingCsv(
   apiTestsRaw: RawApiTestsFile | null,
   tcpFilenamesOnDisk: Set<string>,
   dnsFilenamesOnDisk: Set<string>,
+  sslFilenamesOnDisk: Set<string>,
 ): string {
   const rows: string[] = [
     'datadog_public_id,datadog_name,checkly_logical_id,checkly_uuid,check_type,location_type,dd_locations,checkly_locations,filename',
@@ -1109,6 +1112,21 @@ export function generateMappingCsv(
       const ddLocs = csvEscape((test.originalLocations || []).join(';'));
       const checklyLocs = csvEscape([...(test.locations || []), ...(test.privateLocations || [])].join(';'));
       rows.push(`${test.public_id},${csvEscape(test.name)},${checklyId},FILL_AFTER_DEPLOY,dns,${locationType},${ddLocs},${checklyLocs},${filename}`);
+    }
+  }
+
+  // SSL monitors (Datadog subtype:'ssl' → Checkly SslMonitor via step 04d).
+  // Same on-disk gate as TCP/DNS — CHECKLY_SSL_PROJECT_NAME splits SSL to a sibling project.
+  if (apiTestsRaw?.tests) {
+    for (const test of apiTestsRaw.tests) {
+      if (test.subtype !== 'ssl') continue;
+      const filename = `${sanitizeFilename(test.name, test.public_id)}.check.ts`;
+      if (!sslFilenamesOnDisk.has(filename)) continue;
+      const checklyId = uniqueLogicalId('ssl', test.name, test.public_id);
+      const locationType = test.privateLocations && test.privateLocations.length > 0 ? 'private' : 'public';
+      const ddLocs = csvEscape((test.originalLocations || []).join(';'));
+      const checklyLocs = csvEscape([...(test.locations || []), ...(test.privateLocations || [])].join(';'));
+      rows.push(`${test.public_id},${csvEscape(test.name)},${checklyId},FILL_AFTER_DEPLOY,ssl,${locationType},${ddLocs},${checklyLocs},${filename}`);
     }
   }
 
@@ -1215,6 +1233,8 @@ async function main(): Promise<void> {
   const tcpPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'tcp', 'private'));
   const dnsPublicCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'dns', 'public'));
   const dnsPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'dns', 'private'));
+  const sslPublicCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'ssl', 'public'));
+  const sslPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'ssl', 'private'));
   // Track which DD publicIds have a corresponding TCP/DNS .check.ts file on disk,
   // so the mapping CSV only emits rows for actually-generated monitors.
   const tcpFilenamesOnDisk = new Set<string>();
@@ -1239,13 +1259,25 @@ async function main(): Promise<void> {
       }
     }
   }
+  const sslFilenamesOnDisk = new Set<string>();
+  for (const dir of [
+    path.join(CHECKLY_DIR, '__checks__', 'ssl', 'public'),
+    path.join(CHECKLY_DIR, '__checks__', 'ssl', 'private'),
+  ]) {
+    if (existsSync(dir)) {
+      for (const f of await readdir(dir)) {
+        if (f.endsWith('.check.ts')) sslFilenamesOnDisk.add(f);
+      }
+    }
+  }
 
   const totalChecklyChecks =
     apiPublicCount + apiPrivateCount +
     browserPublicCount + browserPrivateCount +
     multiPublicCount + multiPrivateCount +
     tcpPublicCount + tcpPrivateCount +
-    dnsPublicCount + dnsPrivateCount;
+    dnsPublicCount + dnsPrivateCount +
+    sslPublicCount + sslPrivateCount;
 
   const totalDatadogTests = exportSummary.summary.apiTests + exportSummary.summary.browserTests;
 
@@ -1447,6 +1479,11 @@ async function main(): Promise<void> {
         private: tcpPrivateCount,
         total: tcpPublicCount + tcpPrivateCount,
       },
+      sslMonitors: {
+        public: sslPublicCount,
+        private: sslPrivateCount,
+        total: sslPublicCount + sslPrivateCount,
+      },
       dnsMonitors: {
         public: dnsPublicCount,
         private: dnsPrivateCount,
@@ -1564,7 +1601,7 @@ async function main(): Promise<void> {
   console.log(`  Written: ${OUTPUT_MD}`);
 
   // CSV mapping
-  const csv = generateMappingCsv(apiChecks, multiStepTests, browserTests, apiTestsRaw, tcpFilenamesOnDisk, dnsFilenamesOnDisk);
+  const csv = generateMappingCsv(apiChecks, multiStepTests, browserTests, apiTestsRaw, tcpFilenamesOnDisk, dnsFilenamesOnDisk, sslFilenamesOnDisk);
   await writeFile(OUTPUT_CSV, csv, 'utf-8');
   console.log(`  Written: ${OUTPUT_CSV}`);
 
