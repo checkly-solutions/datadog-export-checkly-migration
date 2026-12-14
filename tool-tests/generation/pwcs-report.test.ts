@@ -67,6 +67,7 @@ function makeReport(overrides: Record<string, unknown> = {}): any {
       dnsMonitors: { public: 0, private: 0, total: 0 },
       sslMonitors: { public: 0, private: 0, total: 0 },
       icmpMonitors: { public: 0, private: 0, total: 0 },
+      grpcMonitors: { public: 0, private: 0, total: 0 },
     },
     notConverted: {
       nonHttpTests: { count: 0, byType: {} },

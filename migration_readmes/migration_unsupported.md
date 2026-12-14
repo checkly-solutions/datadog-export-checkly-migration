@@ -16,10 +16,6 @@ Datadog's UDP API test sends a UDP packet and waits for a response. Checkly's TC
 
 **If you need this:** no roadmap item today.
 
-### `subtype: grpc` — planned, not yet implemented
-
-Checkly has `GrpcMonitor`. Same deal as ICMP: generator is on the roadmap, not shipped. The service / method / metadata / request body fields all map 1:1.
-
 ## Checkly constructs this migrator never produces
 
 These Checkly types have no Datadog source counterpart, so there is nothing to translate from. Listed here so an operator reviewing the delivery can confirm the gaps are intentional, not oversights.

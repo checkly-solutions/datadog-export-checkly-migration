@@ -243,6 +243,7 @@ describe('step 12 generateMarkdownReport: smoke pin', () => {
       dnsMonitors: { public: 0, private: 0, total: 0 },
       sslMonitors: { public: 0, private: 0, total: 0 },
       icmpMonitors: { public: 0, private: 0, total: 0 },
+      grpcMonitors: { public: 0, private: 0, total: 0 },
     },
     notConverted: {
       nonHttpTests: { count: 0, byType: {} },
@@ -328,6 +329,7 @@ describe('step 12 review section: tag-keyed grouping', () => {
       dnsMonitors: { public: 0, private: 0, total: 0 },
       sslMonitors: { public: 0, private: 0, total: 0 },
       icmpMonitors: { public: 0, private: 0, total: 0 },
+      grpcMonitors: { public: 0, private: 0, total: 0 },
     },
     notConverted: {
       nonHttpTests: { count: 0, byType: {} },

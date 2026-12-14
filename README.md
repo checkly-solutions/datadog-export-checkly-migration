@@ -90,7 +90,7 @@ Datadog Synthetics ships ten source types — eight API subtypes plus Browser an
 | `subtype: tcp` | **TcpMonitor** | ✅ Implemented | Hostname, port, `responseTime` assertion → `maxResponseTime`. |
 | `subtype: dns` | **DnsMonitor** | ✅ Implemented | Host → query, dnsServer → nameServer, `recordSome is V` → `textAnswer().contains(V)`. Defaults to `recordType: 'A'`. |
 | `subtype: icmp` | **IcmpMonitor** | ✅ Implemented | Host → `request.hostname`, `number_of_packets` → `request.pingCount` (capped at Checkly max 50), `packetLossPercentage lessThan N` → `maxPacketLossThreshold: N` + floor(N/2) degraded, `latency` assertions → `IcmpAssertionBuilder.latency('avg'\|'min'\|'max').lessThan(...)`. |
-| `subtype: grpc` | **GrpcMonitor** | ⏳ Planned | Service, method, metadata, and request body all map cleanly. Not yet implemented; tracked separately. |
+| `subtype: grpc` | **GrpcMonitor** | ✅ Implemented | Host/port → `request.url`/`request.port`. Method presence infers BEHAVIOR mode; `callType: 'healthcheck'` infers HEALTH mode. `method`, `message`, `metadata` carry through. `statusCode`/`responseTime`/`grpcMetadata`/`grpcProto`/`grpcHealthcheckStatus` assertions map to matching `GrpcAssertionBuilder` calls. `compressedProtoFile` emits a WARNING comment since Checkly expects inline `.proto` text. |
 | `subtype: websocket` | ❌ No Checkly equivalent | Documented | Checkly does not have a WebSocket monitor construct today. Listed in the migration report with the original configuration so the customer can decide whether to recreate it manually. |
 | `subtype: udp` | ❌ No Checkly equivalent | Documented | Checkly does not have a UDP monitor construct today. Same handling as WebSocket. |
 | `multi` (Multistep API) | **MultiStepCheck + Playwright** | ✅ Implemented | Variable extraction may need adjustment. |
@@ -528,6 +528,7 @@ Change the `CHECKLY_ACCOUNT_NAME` value in `.env` (or delete the `.account-name`
 - [DNS Monitor Migration](migration_readmes/migration_dns.md)
 - [SSL Monitor Migration](migration_readmes/migration_ssl.md)
 - [ICMP Monitor Migration](migration_readmes/migration_icmp.md)
+- [gRPC Monitor Migration](migration_readmes/migration_grpc.md)
 - [Multi-Step Check Migration](migration_readmes/migration_multi.md)
 - [Browser Check Migration](migration_readmes/migration_browser.md)
 - [Environment Variables](migration_readmes/migration_env.md)

@@ -1,0 +1,32 @@
+{
+  "public_id": "syn-107-stu",
+  "name": "Unit gRPC Monitor",
+  "type": "api",
+  "subtype": "grpc",
+  "status": "live",
+  "tags": ["env:synthetic"],
+  "locations": ["us-east-1"],
+  "privateLocations": [],
+  "originalLocations": ["aws:us-east-1"],
+  "config": {
+    "request": {
+      "host": "orders.example.com",
+      "port": 443,
+      "method": "orders.OrderService/GetOrder",
+      "message": "{\"orderId\":\"probe-001\"}",
+      "metadata": {
+        "authorization": "Bearer example-token"
+      }
+    },
+    "assertions": [
+      { "type": "statusCode", "operator": "is", "target": 0 },
+      { "type": "responseTime", "operator": "lessThan", "target": 1000 }
+    ]
+  },
+  "options": {
+    "tick_every": 300,
+    "retry": { "count": 1, "interval": 300 }
+  },
+  "message": "Unit grpc alert",
+  "monitor_id": 2107
+}

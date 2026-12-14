@@ -263,6 +263,7 @@ interface MigrationReport {
     dnsMonitors: { public: number; private: number; total: number };
     sslMonitors: { public: number; private: number; total: number };
     icmpMonitors: { public: number; private: number; total: number };
+    grpcMonitors: { public: number; private: number; total: number };
   };
   notConverted: {
     nonHttpTests: {
@@ -480,6 +481,7 @@ export function generateMarkdownReport(report: MigrationReport): string {
   lines.push(`| DNS Monitors | ${report.converted.dnsMonitors.public} | ${report.converted.dnsMonitors.private} | ${report.converted.dnsMonitors.total} |`);
   lines.push(`| SSL Monitors | ${report.converted.sslMonitors.public} | ${report.converted.sslMonitors.private} | ${report.converted.sslMonitors.total} |`);
   lines.push(`| ICMP Monitors | ${report.converted.icmpMonitors.public} | ${report.converted.icmpMonitors.private} | ${report.converted.icmpMonitors.total} |`);
+  lines.push(`| gRPC Monitors | ${report.converted.grpcMonitors.public} | ${report.converted.grpcMonitors.private} | ${report.converted.grpcMonitors.total} |`);
   lines.push('');
 
   // What was NOT migrated
@@ -490,8 +492,8 @@ export function generateMarkdownReport(report: MigrationReport): string {
     if (report.notConverted.nonHttpTests.count > 0) {
       lines.push(`### Non-HTTP Tests (${report.notConverted.nonHttpTests.count} tests)`);
       lines.push('');
-      lines.push('Checkly does not yet support WebSocket / UDP / gRPC synthetics. These were skipped:');
-      lines.push('(TCP, DNS, SSL, and ICMP tests are now migrated as TcpMonitor / DnsMonitor / SslMonitor / IcmpMonitor constructs — see "What Was Migrated".)');
+      lines.push('Checkly does not yet support WebSocket / UDP synthetics. These were skipped:');
+      lines.push('(TCP, DNS, SSL, ICMP, and gRPC tests are now migrated as TcpMonitor / DnsMonitor / SslMonitor / IcmpMonitor / GrpcMonitor constructs — see "What Was Migrated".)');
       lines.push('');
       for (const [type, tests] of Object.entries(report.notConverted.nonHttpTests.byType)) {
         lines.push(`#### ${type.toUpperCase()} (${tests.length})`);
@@ -1005,7 +1007,6 @@ export function generateMarkdownReport(report: MigrationReport): string {
   lines.push('| Feature | Reason |');
   lines.push('|---------|--------|');
   lines.push('| WebSocket / UDP tests | Checkly does not have equivalent monitor constructs today |');
-  lines.push('| gRPC tests | Checkly has GrpcMonitor; migrator support is planned |');
   lines.push('| OPTIONS HTTP method | Checkly supports: GET, POST, PUT, HEAD, DELETE, PATCH |');
   lines.push('| JavaScript assertions | Custom JS assertions must be manually converted to Playwright |');
   lines.push('| Multi-step wait steps | Steps with `subtype: wait` are not supported |');
@@ -1044,6 +1045,7 @@ export function generateMappingCsv(
   dnsFilenamesOnDisk: Set<string>,
   sslFilenamesOnDisk: Set<string>,
   icmpFilenamesOnDisk: Set<string>,
+  grpcFilenamesOnDisk: Set<string>,
 ): string {
   const rows: string[] = [
     'datadog_public_id,datadog_name,checkly_logical_id,checkly_uuid,check_type,location_type,dd_locations,checkly_locations,filename',
@@ -1146,6 +1148,21 @@ export function generateMappingCsv(
       const ddLocs = csvEscape((test.originalLocations || []).join(';'));
       const checklyLocs = csvEscape([...(test.locations || []), ...(test.privateLocations || [])].join(';'));
       rows.push(`${test.public_id},${csvEscape(test.name)},${checklyId},FILL_AFTER_DEPLOY,icmp,${locationType},${ddLocs},${checklyLocs},${filename}`);
+    }
+  }
+
+  // gRPC monitors (Datadog subtype:'grpc' → Checkly GrpcMonitor via step 04f).
+  // Same on-disk gate; CHECKLY_GRPC_PROJECT_NAME splits gRPC to a sibling project.
+  if (apiTestsRaw?.tests) {
+    for (const test of apiTestsRaw.tests) {
+      if (test.subtype !== 'grpc') continue;
+      const filename = `${sanitizeFilename(test.name, test.public_id)}.check.ts`;
+      if (!grpcFilenamesOnDisk.has(filename)) continue;
+      const checklyId = uniqueLogicalId('grpc', test.name, test.public_id);
+      const locationType = test.privateLocations && test.privateLocations.length > 0 ? 'private' : 'public';
+      const ddLocs = csvEscape((test.originalLocations || []).join(';'));
+      const checklyLocs = csvEscape([...(test.locations || []), ...(test.privateLocations || [])].join(';'));
+      rows.push(`${test.public_id},${csvEscape(test.name)},${checklyId},FILL_AFTER_DEPLOY,grpc,${locationType},${ddLocs},${checklyLocs},${filename}`);
     }
   }
 
@@ -1256,6 +1273,8 @@ async function main(): Promise<void> {
   const sslPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'ssl', 'private'));
   const icmpPublicCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'icmp', 'public'));
   const icmpPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'icmp', 'private'));
+  const grpcPublicCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'grpc', 'public'));
+  const grpcPrivateCount = await countTcpFilesIn(path.join(CHECKLY_DIR, '__checks__', 'grpc', 'private'));
   // Track which DD publicIds have a corresponding TCP/DNS .check.ts file on disk,
   // so the mapping CSV only emits rows for actually-generated monitors.
   const tcpFilenamesOnDisk = new Set<string>();
@@ -1302,6 +1321,17 @@ async function main(): Promise<void> {
       }
     }
   }
+  const grpcFilenamesOnDisk = new Set<string>();
+  for (const dir of [
+    path.join(CHECKLY_DIR, '__checks__', 'grpc', 'public'),
+    path.join(CHECKLY_DIR, '__checks__', 'grpc', 'private'),
+  ]) {
+    if (existsSync(dir)) {
+      for (const f of await readdir(dir)) {
+        if (f.endsWith('.check.ts')) grpcFilenamesOnDisk.add(f);
+      }
+    }
+  }
 
   const totalChecklyChecks =
     apiPublicCount + apiPrivateCount +
@@ -1310,7 +1340,8 @@ async function main(): Promise<void> {
     tcpPublicCount + tcpPrivateCount +
     dnsPublicCount + dnsPrivateCount +
     sslPublicCount + sslPrivateCount +
-    icmpPublicCount + icmpPrivateCount;
+    icmpPublicCount + icmpPrivateCount +
+    grpcPublicCount + grpcPrivateCount;
 
   const totalDatadogTests = exportSummary.summary.apiTests + exportSummary.summary.browserTests;
 
@@ -1522,6 +1553,11 @@ async function main(): Promise<void> {
         private: icmpPrivateCount,
         total: icmpPublicCount + icmpPrivateCount,
       },
+      grpcMonitors: {
+        public: grpcPublicCount,
+        private: grpcPrivateCount,
+        total: grpcPublicCount + grpcPrivateCount,
+      },
       dnsMonitors: {
         public: dnsPublicCount,
         private: dnsPrivateCount,
@@ -1639,7 +1675,7 @@ async function main(): Promise<void> {
   console.log(`  Written: ${OUTPUT_MD}`);
 
   // CSV mapping
-  const csv = generateMappingCsv(apiChecks, multiStepTests, browserTests, apiTestsRaw, tcpFilenamesOnDisk, dnsFilenamesOnDisk, sslFilenamesOnDisk, icmpFilenamesOnDisk);
+  const csv = generateMappingCsv(apiChecks, multiStepTests, browserTests, apiTestsRaw, tcpFilenamesOnDisk, dnsFilenamesOnDisk, sslFilenamesOnDisk, icmpFilenamesOnDisk, grpcFilenamesOnDisk);
   await writeFile(OUTPUT_CSV, csv, 'utf-8');
   console.log(`  Written: ${OUTPUT_CSV}`);
 
