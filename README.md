@@ -79,27 +79,55 @@ See [Tag Filtering](#tag-filtering) below for details on `DD_TAGS_EXCLUDE`, `DD_
 
 ## What Gets Migrated
 
+Datadog Synthetics ships ten source types — eight API subtypes plus Browser and Multistep. Each row below is the authoritative mapping this migrator targets.
+
+### Datadog source types → Checkly constructs
+
+| Datadog source type | Checkly target | Status | Notes |
+|---|---|---|---|
+| `subtype: http` (API test) | **ApiCheck** | ✅ Implemented | URL, method, headers, body, assertions. Datadog HTTP tests always have request options or assertions, so this always routes to ApiCheck (never to UrlMonitor). |
+| `subtype: ssl` | **SslMonitor** | ✅ Implemented | Host/port, `certificate isInMoreThan N` → `sslConfig.alertDaysBeforeExpiry: N` + hard `daysUntilExpiry > N` assertion, `servername` → `sslConfig.serverName`, `accept_self_signed` → `sslConfig.skipChainValidation`. |
+| `subtype: tcp` | **TcpMonitor** | ✅ Implemented | Hostname, port, `responseTime` assertion → `maxResponseTime`. |
+| `subtype: dns` | **DnsMonitor** | ✅ Implemented | Host → query, dnsServer → nameServer, `recordSome is V` → `textAnswer().contains(V)`. Defaults to `recordType: 'A'`. |
+| `subtype: icmp` | **IcmpMonitor** | ⏳ Planned | Host, packet count, and `responseTime` / `packetLossPercentage` assertions all carry across 1:1. Not yet implemented; tracked separately. |
+| `subtype: grpc` | **GrpcMonitor** | ⏳ Planned | Service, method, metadata, and request body all map cleanly. Not yet implemented; tracked separately. |
+| `subtype: websocket` | ❌ No Checkly equivalent | Documented | Checkly does not have a WebSocket monitor construct today. Listed in the migration report with the original configuration so the customer can decide whether to recreate it manually. |
+| `subtype: udp` | ❌ No Checkly equivalent | Documented | Checkly does not have a UDP monitor construct today. Same handling as WebSocket. |
+| `multi` (Multistep API) | **MultiStepCheck + Playwright** | ✅ Implemented | Variable extraction may need adjustment. |
+| Browser | **BrowserCheck + Playwright** | ✅ Implemented | Locators may need review. |
+
+### Checkly constructs with no Datadog equivalent
+
+These Checkly types will not be produced by this migrator because Datadog has no source monitor type that maps to them:
+
+| Checkly construct | Why not produced |
+|---|---|
+| `UrlMonitor` | Datadog has no plain URL-only check. Every HTTP test in Datadog carries assertions / headers / body, so it always routes to `ApiCheck`. |
+| `TracerouteMonitor` | Datadog has no traceroute monitor type. |
+| `HeartbeatMonitor` | Datadog Synthetics has no scheduled-job heartbeat monitor type. If the customer wants a Checkly heartbeat alongside the migration, they create it directly in Checkly. |
+| `PlaywrightCheck` | This is a Checkly-native construct with no Datadog source counterpart. Browser tests migrate to `BrowserCheck` (not `PlaywrightCheck`) because Datadog's Browser Tests are single-page tests, not multi-browser suites. |
+| `AgenticCheck` | Checkly-native AI-driven monitor; no Datadog source counterpart. |
+
+### Other items copied across
+
 | Datadog | Checkly | Notes |
-|---------|---------|-------|
-| API Tests | ApiCheck | Full support |
-| Browser Tests | BrowserCheck + Playwright | Locators may need review |
-| Multi-step API Tests | MultiStepCheck + Playwright | Variable extraction may need adjustment |
-| TCP Tests (`subtype: tcp`) | TcpMonitor | Hostname, port, `responseTime` assertion → `maxResponseTime` |
-| DNS Tests (`subtype: dns`) | DnsMonitor | Host → query, dnsServer → nameServer, `recordSome is V` → `textAnswer().contains(V)` |
-| SSL Tests (`subtype: ssl`) | SslMonitor | Host/port → `request.hostname`/`request.port`, `certificate isInMoreThan N` → `sslConfig.alertDaysBeforeExpiry: N` + `daysUntilExpiry > N` assertion, `servername` → `sslConfig.serverName`, `accept_self_signed` → `sslConfig.skipChainValidation` |
+|---|---|---|
 | Global Variables | Environment Variables | Secrets require manual value entry |
 | Locations | Public + Private | Private locations must be created in Checkly first |
 | Paused monitors | `activated: false` | Preserves paused state |
 | Test-scoped variables | `environmentVariables` | configVariables carried to check-level env vars |
 | Tags | Tags | Filterable via `DD_TAGS_EXCLUDE` / `DD_TAGS_REMAP` |
 
-### Not Migrated
+### Edge cases not migrated
 
-- **ICMP tests**, No Checkly equivalent yet (TCP, DNS, and SSL are supported as of 2026 via `TcpMonitor` / `DnsMonitor` / `SslMonitor`)
-- **TCP / DNS / ICMP steps inside multi-step tests**, Playwright has no equivalent for these step types. The surrounding multi-step test is skipped; standalone TCP and DNS synthetics are migrated separately by steps 04b and 04c.
-- **OPTIONS HTTP method**, Not supported
-- **JavaScript assertions**, Must be manually converted to Playwright
+- **TCP / DNS / ICMP steps inside multi-step tests**, Playwright has no equivalent for these step types. The surrounding multi-step test is skipped; standalone TCP, DNS, and ICMP (when the generator lands) synthetics are migrated separately.
+- **OPTIONS HTTP method**, Not supported by Checkly's `ApiCheck`.
+- **JavaScript assertions in HTTP tests**, Must be manually converted to Playwright-style assertions.
 - **DNS `recordEvery matches` assertions**, Downgraded: Checkly's `textAnswer(regex)` checks "some record matches" not "every record matches". Migrated with a WARNING comment in the generated file.
+
+### Runtime audit against Checkly's live construct list
+
+Step 01 (`npm run export`) hits Checkly's official docs index (`/docs/llms.txt`) at startup and prints an audit line. If Checkly has shipped a construct that isn't in this migrator's known set (`src/shared/checkly-types-check.ts`), the exporter prints a `⚠` warning naming the new construct and pointing you here. The migration continues regardless — the audit is a passive signal, never a gate. Update `KNOWN_CHECKLY_TYPES` and `DATADOG_MIGRATOR_PRODUCES` in that file when you teach a new mapping.
 
 See `checkly-migrated/<account-name>/migration-report.md` for a full breakdown of your specific migration.
 
@@ -502,6 +530,7 @@ Change the `CHECKLY_ACCOUNT_NAME` value in `.env` (or delete the `.account-name`
 - [Multi-Step Check Migration](migration_readmes/migration_multi.md)
 - [Browser Check Migration](migration_readmes/migration_browser.md)
 - [Environment Variables](migration_readmes/migration_env.md)
+- [Unsupported Types and Gaps](migration_readmes/migration_unsupported.md) — the authoritative "what this migrator does not produce, and why" doc
 
 ## Security Notes
 

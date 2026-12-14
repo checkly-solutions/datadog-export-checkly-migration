@@ -24,6 +24,7 @@ import path from 'path';
 import { fileURLToPath } from 'node:url';
 import { deriveChecklySlugFromDatadogPrivateLocation } from './shared/utils.ts';
 import { getOutputRoot, getExportsDir } from './shared/output-config.ts';
+import { auditChecklyTypes, logAuditResult } from './shared/checkly-types-check.ts';
 
 // Configuration
 const DD_API_KEY = process.env.DD_API_KEY;
@@ -512,6 +513,11 @@ async function main(): Promise<void> {
   console.log('='.repeat(60));
   console.log(`\nSite: ${DD_SITE}`);
   console.log(`API Base URL: ${BASE_URL}`);
+
+  // Passive check against Checkly's live docs — warns if Checkly ships a
+  // construct this migrator does not know about (never fatal, never blocks).
+  const audit = await auditChecklyTypes();
+  logAuditResult(audit);
 
   validateConfig();
 

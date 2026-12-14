@@ -141,3 +141,8 @@ See [Checkly API Docs](https://developers.checklyhq.com/reference/postv1variable
 |--------|-------------|
 | `npm run convert:variables` | Convert Datadog global variables to Checkly format |
 | `npm run check:secrets` | Deactivate checks referencing secrets with empty values |
+
+
+## See also
+
+For the authoritative list of Datadog source types this migrator does not handle (WebSocket, UDP, ICMP, gRPC) and Checkly constructs with no Datadog source counterpart (UrlMonitor, TracerouteMonitor, HeartbeatMonitor, PlaywrightCheck, AgenticCheck), see [migration_unsupported.md](migration_unsupported.md).

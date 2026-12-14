@@ -266,3 +266,8 @@ npm run deploy:private
 | `npm run generate:browser-specs` | Generate Playwright spec files |
 | `npm run generate:browser-checks` | Generate BrowserCheck constructs |
 | `npm run migrate:browser` | Full pipeline: specs + constructs |
+
+
+## See also
+
+For the authoritative list of Datadog source types this migrator does not handle (WebSocket, UDP, ICMP, gRPC) and Checkly constructs with no Datadog source counterpart (UrlMonitor, TracerouteMonitor, HeartbeatMonitor, PlaywrightCheck, AgenticCheck), see [migration_unsupported.md](migration_unsupported.md).
